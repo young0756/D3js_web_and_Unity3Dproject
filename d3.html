@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图元交互平台</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+            background-color: #e6f7ff;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh; /* 全屏高度 */
+        }
+
+        .container {
+            display: flex;
+            width: 100%; /* 控制容器宽度 */
+            max-width: 1800px; /* 最大宽度 */
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            background-color: rgb(255, 255, 255);
+            border-radius: 8px;
+            overflow: hidden;
+            height: 80vh;
+        }
+
+        .title-bar {
+            position: absolute; /* 设置绝对定位 */
+            top: 0; /* 将文本定位到容器的顶部 */
+            left: 50%; /* 水平居中 */
+            transform: translateX(-50%); /* 使用 transform 居中对齐 */
+            background-color: #bfe7fa; /* 标题背景色，浅蓝色 */
+            color: white; /* 标题文字颜色 */
+            padding: 15px 0; /* 上下内边距 */
+            font-size: 24px; /* 字体大小 */
+            font-weight: bold; /* 字体加粗 */
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); /* 更强的阴影 */
+            border-radius: 8px; /* 圆角效果 */
+            height: 100px; /* 标题栏高度 */
+        }
+
+        .color-panel {
+            width: 20%; /* 调整宽度 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: linear-gradient(135deg, #e0f7fa, #f8fdfd);
+            border-left: 2px solid #e0e0e0;
+            padding: 20px;
+        }
+        
+        .color-panel h2 {
+            font-size: 20px;
+            color: #007BFF;
+            margin-bottom: 20px;
+        }
+        
+        .color-panel input[type="range"] {
+            width: 80%;
+            margin: 20px 0;
+        }
+
+        .left-panel {
+            width: 20%;
+            border-right: 2px solid #e0e0e0;
+            display: flex;
+            overflow-y: auto;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 30px;
+            background: linear-gradient(135deg, #d7e8ff, #f0f7ff);
+        }
+
+        .left-panel h2 {
+            font-size: 20px;
+            margin-bottom: 25px;
+            color: #007BFF;
+        }
+
+        .shape-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .shape-container svg {
+            margin: 15px;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+            border-radius: 8px;
+            background-color: #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .shape-container svg:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .shape-container label {
+            font-size: 14px;
+            margin-top: 8px;
+            color: #666;
+        }
+
+        .right-panel {
+            width: 80%;
+            position: relative;
+            background-color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            background-image: linear-gradient(to right, #f4f4f4 1px, transparent 1px),
+                                linear-gradient(to bottom, #f4f4f4 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .right-panel svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .placeholder {
+            position: absolute;
+            color: #bbb;
+            font-size: 18px;
+            text-align: center;
+            pointer-events: none;
+            font-style: italic;
+        }
+
+        .control-point {
+            fill: rgb(255, 255, 255); /* 控制点的颜色 */
+            stroke: rgb(0, 0, 0); /* 控制点边框的颜色 */
+            stroke-width: 1px; /* 控制点边框的宽度 */
+        }
+        
+        /* 高亮时的控制点颜色 */
+        .control-point.highlighted {
+            fill: rgb(255, 241, 40); /* 高亮时的颜色 */
+        }
+
+        .binding-point {
+            fill: rgb(255, 55, 55); /* 设置绑定点的颜色 */
+            stroke: black; /* 可选，添加边框颜色，便于查看绑定点 */
+            stroke-width: 2; /* 边框宽度 */
+            pointer-events: all; /* 确保绑定点可以交互 */
+            z-index: 10; /* 确保绑定点在上层 */
+        }
+        
+
+        .dialog-container {
+            position: absolute;
+            top: 70%;
+            right: 7%;
+            width: 250px;
+            padding: 15px;
+            border: 1px solid #ccc;
+            background-color: white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            z-index: 1000;
+        }
+        
+        .dialog-container textarea {
+            width: 100%;
+            height: 80px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            padding: 5px;
+        }
+        
+        .dialog-container label {
+            font-weight: bold;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="title-bar">
+        <h1>图元交互平台</h1>
+    </div>
+    <div class="container">
+        <div class="left-panel">
+            <h2>选择一个图元</h2>
+            <div class="shape-container" id="circle" draggable="true">
+                <svg width="60" height="60" >
+                    <circle cx="30" cy="30" r="20" fill="#5b96d8"></circle>
+                </svg>
+                <label>圆形</label>
+            </div>
+            <div class="shape-container" id="rectangle" draggable="true">
+                <svg width="60" height="60" >
+                    <rect x="10" y="15" width="40" height="30" fill="#65d85b"></rect>
+                </svg>
+                <label>矩形</label>
+            </div>
+            <div class="shape-container" id="triangle" draggable="true">
+                <svg width="60" height="60" >
+                    <polygon points="30,10 10,50 50,50" fill="#9738ce"></polygon>
+                </svg>
+                <label>三角形</label>
+            </div>
+            <div class="shape-container" id="line" draggable="true">
+                <svg width="60" height="60" >
+                    <line x1="10" y1="30" x2="50" y2="30" stroke="black" stroke-width="2"></line>
+                </svg>
+                <label>线条</label>
+            </div>
+            <div class="shape-container" id="arrow" draggable="true">
+                <svg width="60" height="60" >
+                    <line x1="10" y1="30" x2="50" y2="30" stroke="#c53434" stroke-width="2"></line>
+                    <polygon points="50,30 45,25 45,35" fill="#c53434"></polygon>
+                </svg>
+                <label>箭头</label>
+            </div>
+            <div class="shape-container" id="ellipse" draggable="true">
+                <svg width="60" height="60" >
+                    <ellipse cx="30" cy="30" rx="20" ry="10" fill="#ffb938"></ellipse>
+                </svg>
+                <label>椭圆</label>
+            </div>
+            <div class="shape-container" id="polyline" draggable="true">
+                <svg width="100" height="60" >
+                    <defs>
+                        <marker id="small-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+                            <path d="M 0 0 L 10 5 L 0 10 Z" fill="#007BFF"></path>
+                        </marker>
+                    </defs>
+                    <polyline points="10,30 30,10 50,30 70,10" fill="none" stroke="#007BFF" stroke-width="2" marker-end="url(#small-arrow)"></polyline>
+                </svg>
+                <label>折线</label>
+            </div>
+            
+        </div>
+        <div class="right-panel" id="drawingArea">
+            <div class="placeholder">请从左侧选择一个图元即可绘制</div>
+            <svg></svg>
+        </div>
+        <div class="color-panel">
+            <div>
+                <label for="rSlider">红色：</label>
+                <input type="range" id="rSlider" min="0" max="255" value="230">
+                <span id="rValue">230</span>
+            </div>
+            
+            <div>
+                <label for="gSlider">绿色：</label>
+                <input type="range" id="gSlider" min="0" max="255" value="247">
+                <span id="gValue">247</span>
+            </div>
+            
+            <div>
+                <label for="bSlider">蓝色：</label>
+                <input type="range" id="bSlider" min="0" max="255" value="255">
+                <span id="bValue">255</span>
+            </div>
+            
+            <p>当前颜色：rgb(230, 247, 255)</p>
+
+            <label for="deepSeekInput" style="display: block; font-size: 16px; margin-bottom: 5px;">
+                请输入指令（格式示例: "Create a rectangle at (150, 250)"）
+            </label>
+            <div class="dialog-container">
+            <textarea id="deepSeekInput" placeholder="请输入您的指令..."></textarea>
+            <button id="sendToDeepSeek">发送到 Deep Seek</button>
+            <div id="deepSeekResponse" style="margin-top: 10px;"></div>
+        </div>
+
+
+        </div>
+        <button onclick="saveDiagram()">保存</button>
+        <button onclick="loadDiagram()">加载</button>
+        
+    </div>
+</body>
+<script>
+    // 更新背景颜色和显示的 RGB 值
+    function updateColor() {
+        const r = rSlider.value;
+        const g = gSlider.value;
+        const b = bSlider.value;
+
+        // 更新 RGB 值显示
+        rValue.textContent = r;
+        gValue.textContent = g;
+        bValue.textContent = b;
+
+        // 更新背景颜色
+        const color = `rgb(${r}, ${g}, ${b})`;
+        document.body.style.backgroundColor = color;  // 修改 body 背景颜色
+
+        colorDisplay.textContent = `当前颜色：${color}`;  // 显示当前 RGB 颜色值
+    }
+
+    //保存
+    function saveDiagram() {
+        const shapes = [];
+        
+        // 保存图元（矩形、圆形、折线等）
+        d3.selectAll('[id="shape"]').each(function () {
+            const shape = d3.select(this);
+            const shapeData = {
+                type: shape.node().tagName,  // 图元类型（rect, circle, polygon等）
+                id: shape.attr('id'),
+                x: shape.attr('x') || shape.attr('cx'),  // x 坐标（对于矩形是x，对于圆形是cx）
+                y: shape.attr('y') || shape.attr('cy'),  // y 坐标（对于矩形是y，对于圆形是cy）
+                width: shape.attr('width') || 0,         // 宽度（矩形）
+                height: shape.attr('height') || 0,       // 高度（矩形）
+                r: shape.attr('r') || 0,                  // 半径（圆形）
+                points: shape.attr('points') || null,     // 点（多边形或折线）
+                fill: shape.attr('fill'),
+                stroke: shape.attr('stroke'),
+                strokeWidth: shape.attr('stroke-width'),
+                class: shape.attr('class')
+            };
+            shapes.push(shapeData);
+        });
+    
+        // 保存绑定点的位置
+        const bindingPoints = [];
+        d3.selectAll('.binding-point').each(function () {
+            const bindingPoint = d3.select(this);
+            const bindingPointData = {
+                id: bindingPoint.attr('id'),
+                cx: bindingPoint.attr('cx'),
+                cy: bindingPoint.attr('cy')
+            };
+            bindingPoints.push(bindingPointData);
+        });
+    
+        // 将所有数据打包为一个对象
+        const diagramData = {
+            shapes: shapes,
+            bindingPoints: bindingPoints
+        };
+    
+        // 保存到 localStorage
+        localStorage.setItem('savedDiagram', JSON.stringify(diagramData));
+    
+        alert('工艺流程图已保存');
+    }
+    
+    //加载
+    function loadDiagram() {
+        // 从 localStorage 获取保存的图表数据
+        const savedData = localStorage.getItem('savedDiagram');
+        if (savedData) {
+            const diagramData = JSON.parse(savedData);
+            //console.log(diagramData)
+            const drawingArea = d3.select('#drawingArea svg')
+            // 重新绘制所有图元
+            diagramData.shapes.forEach(shapeData => {
+                let newShape;
+                
+
+                if (shapeData.class === 'rectangle') {
+                    createRectangle(drawingArea, shapeData.x, shapeData.y, 'drag');
+                } else if (shapeData.class === 'triangle') {
+                    createOldTriangle(drawingArea, shapeData.points, 'drag');
+                } else if (shapeData.class === 'polyline') {
+                    createOldPolyline(drawingArea, shapeData.points, 'drag');
+                } else if (shapeData.class === 'circle') {
+                    createCircle(drawingArea, shapeData.x, shapeData.y, 'drag');
+                } else if (shapeData.class === 'ellipse') {
+                    createEllipse(drawingArea, shapeData.x, shapeData.y, 'drag');
+                } else if (shapeData.class === 'line') {
+                    createLine(drawingArea, shapeData.x, shapeData.y, 'drag');
+                } else if (shapeData.class === 'arrow') {
+                    createArrow(drawingArea, shapeData.x, shapeData.y, 'drag');
+                } 
+                else{
+                    
+                }
+                
+            });
+    
+            // 重新绘制绑定点
+            diagramData.bindingPoints.forEach(bindingPointData => {
+                drawingArea.append('circle')
+                    .attr('id', bindingPointData.id)
+                    .attr('cx', bindingPointData.cx)
+                    .attr('cy', bindingPointData.cy)
+                    .attr('r', 5)
+                    .attr('fill', 'blue')
+                    .attr('class', 'binding-point');
+            });
+    
+            alert('工艺流程图已加载');
+        } else {
+            alert('没有找到已保存的工艺流程图');
+        }
+    }
+            
+    // 添加旋转功能
+    function addRotationControl(shape) {
+        const bbox = shape.node().getBBox();
+        const cx = bbox.x + bbox.width / 2;
+        const cy = bbox.y + bbox.height / 2;
+
+        const rotationPoint = drawingArea.append('circle')
+            .attr('cx', cx)
+            .attr('cy', cy + bbox.height + 20)
+            .attr('r', 10)
+            .attr('fill', 'red')
+            .attr('class', 'Rotation-point')
+            .call(d3.drag()
+                .on('drag', function (event) {
+                    const angle = Math.atan2(event.y - cy, event.x - cx) * (180 / Math.PI);
+                    shape.attr('transform', `rotate(${angle} ${cx} ${cy})`);
+                    d3.selectAll('.control-point').each(function () {
+                        const controlPoint = d3.select(this);
+                        controlPoint.attr('transform', `rotate(${angle}, ${cx}, ${cy})`);
+                    });
+                })
+                .on('end', function () {
+                    d3.select(this).classed('highlighted', false);
+                    clearControlPoints();
+                })
+            );
+    }
+
+    //添加控制点
+    function addControlPoints(shape, type) {
+        interactionMode = 'resize'; 
+    
+      
+        const bbox = shape.node().getBBox();
+    
+        if (type === 'rect') {
+            const controlPoints = [
+                { x: bbox.x, y: bbox.y },
+                { x: bbox.x + bbox.width, y: bbox.y },
+                { x: bbox.x, y: bbox.y + bbox.height },
+                { x: bbox.x + bbox.width, y: bbox.y + bbox.height }
+            ];
+        
+            // 创建控制点并添加拖拽事件
+            const controlPointElements = controlPoints.map((point, i) => {
+                return drawingArea.append('rect')
+                    .attr('x', point.x - 5)
+                    .attr('y', point.y - 5)
+                    .attr('width', 10)
+                    .attr('height', 10)
+                    .attr('class', 'control-point')
+                    .call(d3.drag()
+                        .on('start', function () {
+                            // 高亮当前控制点
+                            d3.select(this).classed('highlighted', true);
+                        })
+                        .on('drag', function (event) {
+                            const newX = event.x;
+                            const newY = event.y;
+        
+                            // 根据拖拽的控制点调整形状和位置
+                            if (i === 0) { 
+                                shape.attr('width', bbox.width + bbox.x - newX)
+                                    .attr('height', bbox.height + bbox.y - newY)
+                                    .attr('x', newX)
+                                    .attr('y', newY);
+                            } else if (i === 1) { 
+                                shape.attr('width', newX - bbox.x)
+                                    .attr('height', bbox.height + bbox.y - newY)
+                                    .attr('y', newY);
+                            } else if (i === 2) { 
+                                shape.attr('width', bbox.width + bbox.x - newX)
+                                    .attr('height', newY - bbox.y)
+                                    .attr('x', newX);
+                            } else { 
+                                shape.attr('width', newX - bbox.x)
+                                    .attr('height', newY - bbox.y);
+                            }
+        
+                            
+                            controlPoints[0] = { x: parseFloat(shape.attr('x')), y: parseFloat(shape.attr('y')) };
+                            controlPoints[1] = { x: parseFloat(shape.attr('x')) + parseFloat(shape.attr('width')), y: parseFloat(shape.attr('y')) };
+                            controlPoints[2] = { x: parseFloat(shape.attr('x')), y: parseFloat(shape.attr('y')) + parseFloat(shape.attr('height')) };
+                            controlPoints[3] = { x: parseFloat(shape.attr('x')) + parseFloat(shape.attr('width')), y: parseFloat(shape.attr('y')) + parseFloat(shape.attr('height')) };
+        
+                            controlPointElements.forEach((control, index) => {
+                                control.attr('x', controlPoints[index].x - 5)
+                                    .attr('y', controlPoints[index].y - 5);
+                            });
+                        })
+                        .on('end', function () {
+                            d3.select(this).classed('highlighted', false);
+                            clearControlPoints();
+                        }));
+            });
+        }
+         else if (type === 'triangle') {
+            const points = shape.attr('points').split(' ').map(d => d.split(',').map(Number));
+            points.forEach((point, i) => {
+                drawingArea.append('rect')
+                    .attr('x', point[0] - 5)
+                    .attr('y', point[1] - 5)
+                    .attr('width', 10)
+                    .attr('height', 10)
+                    .attr('class', 'control-point')
+                    .call(d3.drag()
+                        .on('start', function () {
+                            // 高亮当前控制点
+                            d3.select(this).classed('highlighted', true);
+                        })
+                        .on('drag', function (event) {
+                            points[i] = [event.x, event.y];
+                            const newPoints = points.map(p => p.join(',')).join(' ');
+                            shape.attr('points', newPoints);
+                        })
+                        .on('end', function () {
+                            d3.select(this).classed('highlighted', false);
+                            clearControlPoints();
+                        }));
+            });
+        } else if (type === 'circle') {
+            const cx = parseFloat(shape.attr('cx'));
+            const cy = parseFloat(shape.attr('cy'));
+            const r = parseFloat(shape.attr('r'));
+            const controlPoint = { x: cx + r, y: cy }; 
+
+            drawingArea.append('rect')
+                .attr('x', controlPoint.x - 5)
+                .attr('y', controlPoint.y - 5)
+                .attr('width', 10)
+                .attr('height', 10)
+                .attr('class', 'control-point')
+                .call(d3.drag()
+                    .on('start', function () {
+                        // 高亮当前控制点
+                        d3.select(this).classed('highlighted', true);
+                    })
+                    .on('drag', function (event) {
+                        const newR = Math.sqrt(Math.pow(event.x - cx, 2) + Math.pow(event.y - cy, 2));
+                        shape.attr('r', newR);
+                        d3.select(this)
+                            .attr('x', cx + newR - 5)
+                            .attr('y', cy - 5);
+                    })
+                    .on('end', function () {
+                        d3.select(this).classed('highlighted', false);
+                        clearControlPoints();
+                    }));
+        } else if (type === 'line') {
+            const x1 = parseFloat(shape.attr('x1'));
+            const y1 = parseFloat(shape.attr('y1'));
+            const x2 = parseFloat(shape.attr('x2'));
+            const y2 = parseFloat(shape.attr('y2'));
+            const endpoints = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+
+            endpoints.forEach((point, i) => {
+                drawingArea.append('rect')
+                    .attr('x', point.x - 5)
+                    .attr('y', point.y - 5)
+                    .attr('width', 10)
+                    .attr('height', 10)
+                    .attr('class', 'control-point')
+                    .call(d3.drag()
+                        .on('start', function () {
+                            // 高亮当前控制点
+                            d3.select(this).classed('highlighted', true);
+                        })
+                        .on('drag', function (event) {
+                            if (i === 0) {
+                                shape.attr('x1', event.x).attr('y1', event.y);
+                            } else {
+                                shape.attr('x2', event.x).attr('y2', event.y);
+                            }
+                            d3.select(this).attr('x', event.x - 5).attr('y', event.y - 5);
+                        })
+                        .on('end', function () {
+                            d3.select(this).classed('highlighted', false);
+                            clearControlPoints();
+                        }));
+            });
+        } else if (type === 'arrow') {
+            const points = shape.attr('points').split(' ').map(d => d.split(',').map(Number));
+            const arrowTip = points[0]; 
+            const arrowBase = points[6]; 
+            
+            drawingArea.append('rect')
+                .attr('x', arrowTip[0] - 5)
+                .attr('y', arrowTip[1] - 5)
+                .attr('width', 10)
+                .attr('height', 10)
+                .attr('class', 'control-point')
+                .call(d3.drag()
+                    .on('start', function () {
+                        // 高亮当前控制点
+                        d3.select(this).classed('highlighted', true);
+                    })
+                    .on('drag', function (event) {
+                       
+                        const dx = event.x - arrowBase[0];
+                        const dy = event.y - arrowBase[1];
+                        const newDistance = Math.sqrt(dx * dx + dy * dy); 
+                        const originalDistance = Math.sqrt(
+                            (arrowTip[0] - arrowBase[0]) ** 2 + (arrowTip[1] - arrowBase[1]) ** 2
+                        ); 
+                        const scale = newDistance / originalDistance; 
+                        
+            
+                        
+                        const newPoints = points.map(([x, y]) => {
+                            const scaledX = arrowBase[0] + (x - arrowBase[0]) * scale;
+                            const scaledY = arrowBase[1] + (y - arrowBase[1]) * scale;
+                            return [scaledX, scaledY];
+                        });
+            
+                       
+                        shape.attr('points', newPoints.map(p => p.join(',')).join(' '));
+            
+                        
+                        d3.select(this)
+                            .attr('x', newPoints[0][0] - 5)
+                            .attr('y', newPoints[0][1] - 5);
+                    })
+                    .on('end', function () {
+                        d3.select(this).classed('highlighted', false);
+                        clearControlPoints();
+                    })
+                );
+        } else if (type === 'ellipse') {
+            const cx = parseFloat(shape.attr('cx'));
+            const cy = parseFloat(shape.attr('cy'));
+            const rx = parseFloat(shape.attr('rx'));
+            const ry = parseFloat(shape.attr('ry'));
+    
+            const controlPoints = [
+                { x: cx + rx, y: cy }, 
+                { x: cx, y: cy + ry }  
+            ];
+    
+            controlPoints.forEach((point, i) => {
+                drawingArea.append('rect')
+                    .attr('x', point.x - 5)
+                    .attr('y', point.y - 5)
+                    .attr('width', 10)
+                    .attr('height', 10)
+                    .attr('class', 'control-point')
+                    .call(d3.drag()
+                        .on('start', function () {
+                            // 高亮当前控制点
+                            d3.select(this).classed('highlighted', true);
+                        })
+                        .on('drag', function (event) {
+                            if (i === 0) {
+                                const newRx = Math.abs(event.x - cx);
+                                shape.attr('rx', newRx);
+                            } else if (i === 1) {
+                                const newRy = Math.abs(event.y - cy);
+                                shape.attr('ry', newRy);
+                            }
+                            d3.select(this)
+                                .attr('x', i === 0 ? cx + parseFloat(shape.attr('rx')) - 5 : cx - 5)
+                                .attr('y', i === 1 ? cy + parseFloat(shape.attr('ry')) - 5 : cy - 5);
+                        })
+                        .on('end', function () {
+                            d3.select(this).classed('highlighted', false);
+                            clearControlPoints();
+                        }));
+            });
+        } else if (type === 'polyline') {
+            const points = shape.attr('points').split(' ').map(p => {
+                const [x, y] = p.split(',').map(parseFloat);
+                return { x, y };
+            });
+        
+            points.forEach((point, i) => {
+                drawingArea.append('rect')
+                    .attr('x', point.x - 5)
+                    .attr('y', point.y - 5)
+                    .attr('width', 10)
+                    .attr('height', 10)
+                    .attr('class', 'control-point')
+                    .call(d3.drag()
+                        .on('start', function () {
+                            // 高亮当前控制点
+                            d3.select(this).classed('highlighted', true);
+                        })
+                        .on('drag', function (event) {
+                            // 更新当前控制点的位置
+                            points[i].x = event.x;
+                            points[i].y = event.y;
+        
+                            // 更新 polyline 的 points 属性
+                            shape.attr('points', points.map(p => `${p.x},${p.y}`).join(' '));
+        
+                            // 更新当前控制点的方块位置
+                            d3.select(this)
+                                .attr('x', event.x - 5)
+                                .attr('y', event.y - 5);
+
+                            //检测控制点与绑定点距离
+                            // 获取所有绑定点
+                            const bindingPoints = d3.selectAll('.binding-point');
+                            bindingPoints.each(function () {
+                                const bindingPoint = d3.select(this);
+                                const bindingPointX = parseFloat(bindingPoint.attr('cx'));
+                                const bindingPointY = parseFloat(bindingPoint.attr('cy'));
+
+                                // 计算控制点与绑定点的距离
+                                const distance = Math.sqrt(Math.pow(bindingPointX - event.x, 2) + Math.pow(bindingPointY - event.y, 2));
+
+                                // 如果距离小于阈值，则将控制点绑定到该绑定点
+                                if (distance < 20) {
+                                    // 将控制点位置设置为绑定点位置
+                                    points[i].x = bindingPointX;
+                                    points[i].y = bindingPointY;
+
+                                    // 更新折线的 points 属性
+                                    shape.attr('points', points.map(p => `${p.x},${p.y}`).join(' '));
+
+                                    // 更新控制点的位置
+                                    d3.select(this)
+                                        .attr('x', bindingPointX - 5)
+                                        .attr('y', bindingPointY - 5);
+                                    
+                                    // 存储绑定关系
+                                    const arrowData = shape.datum() || {};
+                                    arrowData.bindingPointId = bindingPoint.attr('id');
+                                    shape.datum(arrowData);
+                                    
+                                    
+                                }
+                            });
+                        })
+                        .on('end', function () {
+                            d3.select(this).classed('highlighted', false);
+                            clearControlPoints();
+                            //清除旋转点
+                        }));
+            });
+        }
+    }
+    //清除控制点
+    function clearControlPoints() {
+        interactionMode = 'drag'; 
+        drawingArea.selectAll('.control-point').remove();
+        drawingArea.selectAll('.Rotation-point').remove();
+        
+    }
+
+    // 添加绑定点
+    function addBindingPoints(shape, type) {
+        const drawingArea = d3.select('#drawingArea svg');  // 确保选择正确的 svg 元素
+        
+        let bindingPoints = [];
+    
+        if (type === 'rectangle') {
+            // 矩形：四个边的中心点
+            const bbox = shape.node().getBBox();
+            bindingPoints = [
+                { x: bbox.x + bbox.width / 2, y: bbox.y },                  // 上边中点
+                { x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height },    // 下边中点
+                { x: bbox.x, y: bbox.y + bbox.height / 2 },                 // 左边中点
+                { x: bbox.x + bbox.width, y: bbox.y + bbox.height / 2 }     // 右边中点
+            ];
+        } else if (type === 'triangle') {
+            // 三角形：三条边的中点
+            const points = shape.attr('points').split(' ').map(d => d.split(',').map(Number));
+            bindingPoints = [
+                { x: (points[0][0] + points[1][0]) / 2, y: (points[0][1] + points[1][1]) / 2 }, // 上边中点
+                { x: (points[1][0] + points[2][0]) / 2, y: (points[1][1] + points[2][1]) / 2 }, // 右边中点
+                { x: (points[2][0] + points[0][0]) / 2, y: (points[2][1] + points[0][1]) / 2 }  // 左边中点
+            ];
+        } else if (type === 'circle') {
+            // 圆形：圆的上、下、左、右的边界
+            const cx = parseFloat(shape.attr('cx'));
+            const cy = parseFloat(shape.attr('cy'));
+            const r = parseFloat(shape.attr('r'));
+            bindingPoints = [
+                { x: cx, y: cy - r }, // 上
+                { x: cx, y: cy + r }, // 下
+                { x: cx - r, y: cy }, // 左
+                { x: cx + r, y: cy }  // 右
+            ];
+        } else if (type === 'ellipse') {
+            // 椭圆：椭圆的上下、左右边界
+            const cx = parseFloat(shape.attr('cx'));
+            const cy = parseFloat(shape.attr('cy'));
+            const rx = parseFloat(shape.attr('rx'));
+            const ry = parseFloat(shape.attr('ry'));
+            bindingPoints = [
+                { x: cx, y: cy - ry }, // 上
+                { x: cx, y: cy + ry }, // 下
+                { x: cx - rx, y: cy }, // 左
+                { x: cx + rx, y: cy }  // 右
+            ];
+        } else if (type === 'line') {
+            // 直线：线段的两个端点
+            const x1 = parseFloat(shape.attr('x1'));
+            const y1 = parseFloat(shape.attr('y1'));
+            const x2 = parseFloat(shape.attr('x2'));
+            const y2 = parseFloat(shape.attr('y2'));
+            bindingPoints = [
+                { x: x1, y: y1 }, // 起点
+                { x: x2, y: y2 }  // 终点
+            ];
+        } 
+        
+        // 创建绑定点
+        const bindingPointElements = bindingPoints.map((point, i) => {
+            return drawingArea.append('circle')
+                .attr('id', `binding-point-${shape.attr('id')}-${i}`) // 唯一 ID
+                .attr('cx', point.x)
+                .attr('cy', point.y)
+                .attr('r', 5)
+                .attr('class', 'binding-point')
+                .attr('fill', 'blue')
+        });
+        // 将绑定点存储在图元的数据中
+        const shapeData = shape.datum() || {};
+        shapeData.bindingPoints = bindingPointElements;
+        shape.datum(shapeData);
+    }
+        
+    // 清除绑定点
+    function clearBindingPoints() {
+        d3.select('#drawingArea').selectAll('.binding-point').remove();
+    }
+
+    // 创建矩形
+    function createRectangle(drawingArea, x, y, interactionMode) {
+        const rect = drawingArea.append('rect')
+            .attr('x', x)
+            .attr('y', y)
+            .attr('width', 100)
+            .attr('height', 50)
+            .attr('fill', '#65d85b')
+            .attr('class', 'rectangle')
+            .attr('id', `shape`);
+            
+        addShapeBehaviors(rect, 'rectangle', interactionMode);
+        return rect;
+    }
+
+    // 创建三角形
+    function createTriangle(drawingArea, x, y, interactionMode) {
+        const triangle = drawingArea.append('polygon')
+            .attr('points', `${x},${y} ${x - 50},${y + 100} ${x + 50},${y + 100}`)
+            .attr('fill', '#9738ce')
+            .attr('class', 'triangle')
+            .attr('id', `shape`);
+        addShapeBehaviors(triangle, 'triangle', interactionMode);
+        return triangle;
+    }
+    function createOldTriangle(drawingArea, points, interactionMode) {
+        const triangle = drawingArea.append('polygon')
+            .attr('points', points)
+            .attr('fill', '#9738ce')
+            .attr('class', 'triangle')
+            .attr('id', `shape`);
+        addShapeBehaviors(triangle, 'triangle', interactionMode);
+        return triangle;
+    }
+
+    // 创建圆形
+    function createCircle(drawingArea, x, y, interactionMode) {
+        const circle = drawingArea.append('circle')
+            .attr('cx', x)
+            .attr('cy', y)
+            .attr('r', 50)
+            .attr('fill', '#5b96d8')
+            .attr('class', 'circle')
+            .attr('id', `shape`);
+        addShapeBehaviors(circle, 'circle', interactionMode);
+        return circle;
+    }
+
+    // 创建椭圆
+    function createEllipse(drawingArea, x, y, interactionMode) {
+        const ellipse = drawingArea.append('ellipse')
+            .attr('cx', x)
+            .attr('cy', y)
+            .attr('rx', 70)
+            .attr('ry', 40)
+            .attr('fill', '#ffb938')
+            .attr('class', 'ellipse')
+            .attr('id', `shape`);
+        addShapeBehaviors(ellipse, 'ellipse', interactionMode);
+        return ellipse;
+    }
+
+    // 创建线段
+    function createLine(drawingArea, x, y, interactionMode) {
+        const line = drawingArea.append('line')
+            .attr('x1', x)
+            .attr('y1', y)
+            .attr('x2', x + 100)
+            .attr('y2', y)
+            .attr('stroke', 'black')
+            .attr('stroke-width', 2)
+            .attr('class', 'line')
+            .attr('id', `shape`);
+        addShapeBehaviors(line, 'line', interactionMode);
+        return line;
+    }
+
+    // 创建箭头
+    function createArrow(drawingArea, x, y, interactionMode) {
+        const arrow = drawingArea.append('polygon')
+            .attr('points', `${x},${y} ${x - 10},${y - 10} ${x - 10},${y - 5} ${x - 50},${y - 5} ${x - 50},${y + 5} ${x - 10},${y + 5} ${x - 10},${y + 10}`)
+            .attr('fill', '#c53434')
+            .attr('class', 'arrow')
+            .attr('id', `shape`);
+        addShapeBehaviors(arrow, 'arrow', interactionMode);
+        return arrow;
+    }
+
+    // 创建折线
+    function createPolyline(drawingArea, x, y, interactionMode) {
+        const points = `${x},${y} ${x + 30},${y} ${x + 30},${y - 30} ${x + 60},${y - 30}`;
+        const polyline = drawingArea.append('polyline')
+            .attr('points', points)
+            .attr('fill', 'none')
+            .attr('stroke', '#5b96d8')
+            .attr('stroke-width', 2)
+            .attr('marker-end', 'url(#small-arrow)')
+            .attr('class', 'polyline')
+            .attr('id', `shape`);
+
+        // 定义箭头标记
+        drawingArea.append('defs')
+            .append('marker')
+            .attr('id', 'small-arrow')
+            .attr('viewBox', '0 0 10 10')
+            .attr('refX', 10)
+            .attr('refY', 5)
+            .attr('markerWidth', 4)
+            .attr('markerHeight', 4)
+            .attr('orient', 'auto')
+            .append('path')
+            .attr('d', 'M 0 0 L 10 5 L 0 10 Z')
+            .attr('fill', '#007BFF');
+
+        addShapeBehaviors(polyline, 'polyline', interactionMode);
+        return polyline;
+    }
+    function createOldPolyline(drawingArea, points, interactionMode) {
+        const polyline = drawingArea.append('polyline')
+            .attr('points', points)
+            .attr('fill', 'none')
+            .attr('stroke', '#5b96d8')
+            .attr('stroke-width', 2)
+            .attr('marker-end', 'url(#small-arrow)')
+            .attr('class', 'shape')
+            .attr('id', `shape`);
+        console.log('2')
+        // 定义箭头标记
+        drawingArea.append('defs')
+            .append('marker')
+            .attr('id', 'small-arrow')
+            .attr('viewBox', '0 0 10 10')
+            .attr('refX', 10)
+            .attr('refY', 5)
+            .attr('markerWidth', 4)
+            .attr('markerHeight', 4)
+            .attr('orient', 'auto')
+            .append('path')
+            .attr('d', 'M 0 0 L 10 5 L 0 10 Z')
+            .attr('fill', '#007BFF');
+
+        addShapeBehaviors(polyline, 'polyline', interactionMode);
+        return polyline;
+    }
+
+    //添加行为函数
+    function addShapeBehaviors(shape, shapeType, interactionMode) {
+        // 添加拖动行为
+        //console.log('绑定函数')
+        shape.call(d3.drag()
+        .on('start', function () {
+            if (interactionMode === 'drag') {
+                d3.select(this).classed('highlight', true);
+            }
+        })
+        .on('drag', function (event) {
+            if (interactionMode === 'drag') {
+                const tagName = this.tagName;
+                const dx = event.x;
+                const dy = event.y;
+                const shape = d3.select(this);
+                //console.log('拖动模式')
+                if (tagName === 'rect') {
+                    d3.select(this)
+                        .attr('x', dx - 50)
+                        .attr('y', dy - 25);
+                    const width = parseFloat(shape.attr('width'));
+                    const height = parseFloat(shape.attr('height'));
+                    // 更新绑定点的位置
+                    //console.log('绑定矩形拖动')
+                    const shapeData = shape.datum();
+                    if (shapeData && shapeData.bindingPoints) {
+                        shapeData.bindingPoints.forEach((bindingPoint, index) => {
+                            if (index === 0) {  // 上边中点
+                                bindingPoint.attr('cx', dx )
+                                            .attr('cy', dy - height / 2);
+                            } else if (index === 1) {  // 下边中点
+                                bindingPoint.attr('cx', dx )
+                                            .attr('cy', dy + height / 2);
+                            } else if (index === 2) {  // 左边中点
+                                bindingPoint.attr('cx', dx - width / 2)
+                                            .attr('cy', dy );
+                            } else if (index === 3) {  // 右边中点
+                                bindingPoint.attr('cx', dx + width / 2)
+                                            .attr('cy', dy );
+                            }
+                        });
+                    }
+                } else if (tagName === 'polygon') {
+                    
+                    if (shapeType === 'triangle') {
+                        const points = `${dx},${dy} ${dx - 50},${dy + 100} ${dx + 50},${dy + 100}`;
+                        d3.select(this).attr('points', points);
+                    } else if (shapeType === 'arrow') {
+                        const points = `${dx},${dy} ${dx - 10},${dy - 10} ${dx - 10},${dy - 5} ${dx - 50},${dy - 5} ${dx - 50},${dy + 5} ${dx - 10},${dy + 5} ${dx - 10},${dy + 10}`;
+                        d3.select(this).attr('points', points);
+                    }
+                } else if (tagName === 'circle' || tagName === 'ellipse') {
+                    d3.select(this)
+                        .attr('cx', dx)
+                        .attr('cy', dy);
+                } else if (tagName === 'line') {
+                    d3.select(this)
+                        .attr('x1', dx - 50)
+                        .attr('y1', dy - 25)
+                        .attr('x2', dx + 50)
+                        .attr('y2', dy - 25);
+                } else if (shapeType === 'polyline') {
+                    const points = shape.attr('points').split(' ');
+                    const offsetX = dx - points[0].split(',')[0];
+                    const offsetY = dy - points[0].split(',')[1];
+                    const newPoints = points.map(point => {
+                        const coords = point.split(',');
+                        coords[0] = parseFloat(coords[0]) + offsetX;
+                        coords[1] = parseFloat(coords[1]) + offsetY;
+                        return coords.join(',');
+                    });
+                    shape.attr('points', newPoints.join(' '));
+                }
+
+                
+
+                // 更新箭头位置
+                const shapeId = shape.attr('id');
+                d3.selectAll('[marker-end="url(#small-arrow)"]').each(function () {
+                    const arrow = d3.select(this);
+                    
+                    const arrowData = arrow.datum();
+                    if (arrowData && arrowData.bindingPointId) {
+                        const bindingPoint = d3.select(`#${arrowData.bindingPointId}`);
+                        if (!bindingPoint.empty()) {
+                            const bpX = parseFloat(bindingPoint.attr('cx'));
+                            const bpY = parseFloat(bindingPoint.attr('cy'));
+
+                            const arrowPoints = arrow.attr('points').split(' ');
+                            arrowPoints[3] = `${bpX},${bpY}`; // 更新箭头目标点
+                            arrow.attr('points', arrowPoints.join(' '));
+                        }
+                    }
+                });
+            }
+            
+        })
+        .on('end', function () {
+            if (interactionMode === 'drag') {
+                d3.select(this).classed('highlight', false);
+            }
+        })
+        );
+        
+        // 双击时添加旋转控制点
+        shape.on('dblclick', function () {
+            const shape = d3.select(this);
+            addRotationControl(shape);
+            
+            addControlPoints(shape, shapeType === 'rectangle' ? 'rect' :
+                shapeType === 'triangle' ? 'triangle' :
+                shapeType === 'circle' ? 'circle' :
+                shapeType === 'ellipse' ? 'ellipse' :
+                shapeType === 'line' ? 'line' :
+                shapeType === 'polyline' ? 'polyline' : 'arrow');
+        });
+
+        // 添加鼠标悬浮事件
+        if (shapeType !== 'polyline') {
+            shape.on('mouseover', function () {
+                const shape = d3.select(this);
+                clearBindingPoints();
+                if (shape.selectAll('.binding-point').size() === 0) {
+                    addBindingPoints(shape, shapeType);
+                }
+            }).on('mouseout', function () {
+                drawingArea.selectAll('.binding-point').style('opacity', 0);
+            });
+        }
+    }
+    
+    //总控函数
+    function createShape(shapeType, drawingArea, x, y, interactionMode) {
+        switch (shapeType) {
+            case 'rectangle':
+                return createRectangle(drawingArea, x, y, interactionMode);
+            case 'triangle':
+                return createTriangle(drawingArea, x, y, interactionMode);
+            case 'circle':
+                return createCircle(drawingArea, x, y, interactionMode);
+            case 'ellipse':
+                return createEllipse(drawingArea, x, y, interactionMode);
+            case 'line':
+                return createLine(drawingArea, x, y, interactionMode);
+            case 'arrow':
+                return createArrow(drawingArea, x, y, interactionMode);
+            case 'polyline':
+                return createPolyline(drawingArea, x, y, interactionMode);
+            default:
+                console.error(`Unknown shape type: ${shapeType}`);
+                return null;
+        }
+    }
+    
+    //保存为图片
+    function exportSVG() {
+        const svgElement = document.querySelector('#drawingArea svg');
+        const svgData = new XMLSerializer().serializeToString(svgElement);
+        const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'diagram.svg';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+    function exportToImage(format) {
+        const svgElement = document.querySelector('#drawingArea svg');
+        const svgData = new XMLSerializer().serializeToString(svgElement);
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+    
+        const svgSize = svgElement.getBoundingClientRect();
+        canvas.width = svgSize.width;
+        canvas.height = svgSize.height;
+    
+        const img = new Image();
+        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+    
+        img.onload = function () {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            URL.revokeObjectURL(url);
+    
+            const a = document.createElement('a');
+            if (format === 'jpg') {
+                a.href = canvas.toDataURL('image/jpeg', 1.0);
+                a.download = 'diagram.jpg';
+            } else if (format === 'png') {
+                a.href = canvas.toDataURL('image/png');
+                a.download = 'diagram.png';
+            }
+            a.click();
+        };
+        img.src = url;
+    }
+
+    //控制面板颜色
+    const leftPanel = d3.select('.left-panel');
+    const drawingArea = d3.select('#drawingArea svg');
+    const placeholder = d3.select('.placeholder');
+    let interactionMode = 'drag';
+    let processData = [];
+    const rSlider = document.getElementById('rSlider');
+    const gSlider = document.getElementById('gSlider');
+    const bSlider = document.getElementById('bSlider');
+
+    const rValue = document.getElementById('rValue');
+    const gValue = document.getElementById('gValue');
+    const bValue = document.getElementById('bValue');
+
+    const colorDisplay = document.querySelector('p'); 
+
+
+    // 初始化页面显示颜色
+    updateColor();
+
+    // 为每个滑块添加事件监听器
+    rSlider.addEventListener('input', updateColor);
+    gSlider.addEventListener('input', updateColor);
+    bSlider.addEventListener('input', updateColor);
+
+
+    // 监听绘图区域点击事件，创建形状
+    d3.selectAll('.shape-container').on('click', function () {
+        placeholder.style('display', 'none');
+        
+        interactionMode = 'drag';
+        const drawingArea = d3.select('#drawingArea svg')
+        const shapeType = this.id;
+        const [x, y] = [300, 250];
+        let newShape;
+
+        createShape(shapeType, drawingArea, x, y, interactionMode)
+        
+    });
+
+    
+
+    const leftPanel_drag = d3.selectAll('.shape-container');
+
+    // 为每个图元容器启用 D3 拖拽功能
+    leftPanel_drag.call(d3.drag()
+        .on("start", function(event) {
+            
+        })
+        .on("drag", function(event) {
+            //console.log("拖拽中", event.sourceEvent.clientX, event.sourceEvent.clientY);
+        })
+        .on("end", function(event) {
+            // 拖拽结束时，可以执行清理操作
+            //console.log('拖拽结束', event.x, event.y);  // 输出最终位置
+            createShape(this.id, drawingArea, event.x-340, event.y, "drag");
+            placeholder.style('display', 'none');
+        })
+    );
+    
+    // 添加事件监听器
+    document.getElementById("sendToDeepSeek").addEventListener("click", async function () {
+        const userInput = document.getElementById("deepSeekInput").value.trim();
+    
+        if (!userInput) {
+            alert("请输入有效的指令！");
+            return;
+        }
+    
+        try {
+            // 调用 Deep Seek API
+            const response = await fetch("https://api.deepseek.com/v1/chat/completions", { // 替换为 Deep Seek API 的实际 URL
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer sk-fbdce6eb89424f0bb6c2976e8cc9b0c4" // 替换为实际的 API 密钥
+                },
+                body: JSON.stringify({
+                    model: "deepseek-chat",
+                    messages: [
+                        { role: "system", content: "解析输入指令并输出 JSON" },
+                        { role: "user", content: userInput }
+                    ],
+                    response_format: {
+                        type: "json_object"
+                    }
+                })
+            });
+            
+            // 检查响应状态
+            if (!response.ok) {
+                throw new Error(`API 请求失败，状态码: ${response.status}`);
+            }
+    
+            // 解析 JSON 响应
+            const data = await response.json();
+    
+            
+    
+            // 从响应中解析图元信息
+            const parsedResponse = data.choices[0].message.content;
+            const shapeData = JSON.parse(parsedResponse);
+            const shapeType = shapeData.shape || "rectangle";
+            const x = shapeData.position?.x || 200;
+            const y = shapeData.position?.y || 150;
+            // 调用现有逻辑生成图元
+            const drawingArea = d3.select("#drawingArea svg");
+            createShape(shapeType, drawingArea, x, y, "drag");
+            placeholder.style('display', 'none');
+            alert(`已根据 Deep Seek 响应创建图元：${shapeType} 在 (${x}, ${y})`);
+        } catch (error) {
+            console.error("API 调用错误：", error);
+            alert(`处理错误：${error.message}`);
+        }
+    });
+    
+    //保存为图片
+    document.querySelector('.container').insertAdjacentHTML(
+    'beforeend',
+    `
+    <div style="position: absolute; bottom: 10px; right: 10px;">
+        <button onclick="exportSVG()">保存为 SVG</button>
+        <button onclick="exportToImage('png')">保存为 PNG</button>
+        <button onclick="exportToImage('jpg')">保存为 JPG</button>
+    </div>
+    `
+    );
+    
+
+//sk-fbdce6eb89424f0bb6c2976e8cc9b0c4
+//Create a rectangle at (150, 250)
+</script>
+</html>
